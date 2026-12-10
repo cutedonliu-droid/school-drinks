@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>今日團購飲料點餐系統</title>
-  <!-- 自動產生手搖飲杯子圖示作為網頁 Icon -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧋</text></svg>">
   <style>
     :root {
@@ -24,7 +23,6 @@
     * { box-sizing: border-box; font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
 
-    /* 頂部標題列 */
     header {
       background: linear-gradient(135deg, #f59e0b, #d97706);
       color: white;
@@ -42,7 +40,6 @@
       font-size: 0.9rem;
     }
 
-    /* 分頁切換按鈕 */
     .tabs {
       display: flex;
       max-width: 720px;
@@ -98,7 +95,6 @@
       font-size: 0.9rem;
     }
 
-    /* 按鈕網格 */
     .btn-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
@@ -154,7 +150,6 @@
       border-left: 4px solid var(--primary);
     }
 
-    /* 輸入欄位 */
     .input-box {
       width: 100%;
       padding: 12px;
@@ -170,7 +165,6 @@
       margin-top: 10px;
     }
 
-    /* 送出區塊 */
     .summary-bar {
       background: #fff7ed;
       border: 2px dashed #fdba74;
@@ -194,7 +188,6 @@
     }
     .submit-btn:disabled { background: #9ca3af; box-shadow: none; cursor: not-allowed; }
 
-    /* 統計清單樣式 */
     .kpi-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -275,7 +268,7 @@
 <body>
 
 <header>
-  <h1>🧋 今日團購飲料點餐系統</h1>
+  <h1 id="headerTitle">🧋 今日團購飲料點餐系統</h1>
   <div class="date-badge" id="todayBadge">載入日期中...</div>
 </header>
 
@@ -284,12 +277,10 @@
   <button class="tab-btn" id="tabSummaryBtn" onclick="switchTab('summary')">💰 訂單統計與收錢</button>
 </div>
 
-<!-- 分頁 1：點餐介面 -->
 <div class="container" id="orderView">
   <div id="loadingOrder" class="loading-box">⏳ 正在從試算表載入今日菜單與名單...</div>
 
   <div id="orderFormArea" class="hidden">
-    <!-- 步驟 1：選訂購人 -->
     <div class="section-card">
       <div class="step-title"><span class="step-num">1</span> 來者何人？</div>
       <div class="btn-grid" id="staffGrid"></div>
@@ -298,7 +289,6 @@
       </div>
     </div>
 
-    <!-- 步驟 2：選飲料 -->
     <div class="section-card">
       <div class="step-title"><span class="step-num">2</span> 請選擇飲料</div>
       <div id="menuContainer"></div>
@@ -310,7 +300,6 @@
       </div>
     </div>
 
-    <!-- 步驟 3：甜度與冰塊 -->
     <div class="section-card">
       <div class="step-title"><span class="step-num">3</span> 甜度與冰塊</div>
       <div style="font-size:0.9rem; color:#6b7280; margin-bottom:6px;">甜度：</div>
@@ -320,14 +309,12 @@
       <div class="btn-grid" id="iceGrid"></div>
     </div>
 
-    <!-- 步驟 4：加料與備註 -->
     <div class="section-card">
       <div class="step-title"><span class="step-num">4</span> 加料與備註（選填）</div>
       <div class="btn-grid" id="toppingGrid"></div>
       <input type="text" id="noteInput" class="input-box" placeholder="其他備註（例如：去冰不要碎冰、熱飲+5...）" />
     </div>
 
-    <!-- 確認送出 -->
     <div class="section-card">
       <div class="summary-bar" id="selectionPreview">尚未選擇完成，請先點選上方項目。</div>
       <button class="submit-btn" id="submitBtn" onclick="submitOrder()">✅ 確認送出訂單</button>
@@ -335,7 +322,6 @@
   </div>
 </div>
 
-<!-- 分頁 2：統計與收錢清單 -->
 <div class="container hidden" id="summaryView">
   <div class="kpi-row">
     <div class="kpi-card">
@@ -348,14 +334,12 @@
     </div>
   </div>
 
-  <!-- 個人應付金額清單 -->
   <div class="section-card">
     <div class="step-title">💵 每人應付金額清單（收錢核對用）</div>
     <p style="font-size:0.85rem; color:#6b7280; margin-top:-6px;">點擊右上角「未收款」可標記為已收錢（僅儲存在本機瀏覽器方便對帳）。</p>
     <div id="personSummaryList"></div>
   </div>
 
-  <!-- 店家叫單統計表 -->
   <div class="section-card">
     <div class="step-title">📞 店家叫單統計表（同品項合併）</div>
     <table>
@@ -374,7 +358,6 @@
 <script>
   const API_URL = "https://script.google.com/macros/s/AKfycby_lt2l-trOUlRd3STcKASCy14r1niJ47g4Xo-05rlu7NIocX71GbiojexljKZkg95TCA/exec";
 
-  // 預設甜度、冰塊、得正加料選項
   const SUGAR_OPTIONS = ["正常甜", "少糖", "半糖", "微糖", "一分糖", "無糖"];
   const ICE_OPTIONS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "溫", "熱"];
   const TOPPING_OPTIONS = [
@@ -384,8 +367,7 @@
     { name: "焙烏龍茶凍 +10", price: 10 }
   ];
 
-  // 狀態變數
-  let appData = { staff: [], menu: [], orders: [], today: "" };
+  let appData = { staff: [], menu: [], orders: [], today: "", shopName: "今日團購飲品" };
   let selectedPerson = "";
   let isTempPerson = false;
   let selectedDrink = null;
@@ -405,6 +387,9 @@
       const data = await res.json();
       if (data.status === "success") {
         appData = data;
+        const currentShop = data.shopName || "今日團購飲品";
+        document.title = `${currentShop} - 團購飲料點餐系統`;
+        document.getElementById("headerTitle").textContent = `🧋 ${currentShop} 點餐系統`;
         document.getElementById("todayBadge").textContent = `📅 日期：${data.today}`;
         renderStaff();
         renderMenu();
@@ -418,7 +403,7 @@
       }
     } catch (err) {
       document.getElementById("loadingOrder").innerHTML =
-        "❌ 資料載入失敗，請檢查網路或确认 Apps Script 部署權限已設為「所有人」。";
+        "❌ 資料載入失敗，請檢查網路或確認 Apps Script 部署權限已設為「所有人」。";
     }
   }
 
