@@ -141,6 +141,12 @@
       color: var(--primary-dark);
       margin-top: 4px;
     }
+    .topping-price {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--primary-dark);
+      margin-top: 3px;
+    }
     .cat-label {
       font-size: 0.9rem;
       font-weight: bold;
@@ -362,9 +368,14 @@
   const ICE_OPTIONS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "溫", "熱"];
   const TOPPING_OPTIONS = [
     { name: "不加料", price: 0 },
-    { name: "珍珠 +10", price: 10 },
-    { name: "黃金珍珠 +10", price: 10 },
-    { name: "焙烏龍茶凍 +10", price: 10 }
+    { name: "珍珠", price: 10 },
+    { name: "椰果", price: 10 },
+    { name: "珍珠+椰果", price: 10 },
+    { name: "杏仁凍", price: 15 },
+    { name: "金糖粿", price: 15 },
+    { name: "寒天", price: 15 },
+    { name: "蜜桃果粒", price: 15 },
+    { name: "朵朵奶蓋", price: 25 }
   ];
 
   let appData = { staff: [], menu: [], orders: [], today: "", shopName: "今日團購飲品" };
@@ -519,7 +530,8 @@
     TOPPING_OPTIONS.forEach(t => {
       const btn = document.createElement("button");
       btn.className = "choice-btn" + (selectedTopping.name === t.name ? " selected" : "");
-      btn.textContent = t.name;
+      const priceLabel = t.price > 0 ? `+$${t.price}` : "$0";
+      btn.innerHTML = `${t.name}<span class="topping-price">${priceLabel}</span>`;
       btn.onclick = () => { selectedTopping = t; renderStaticOptions(); updateSummary(); };
       topGrid.appendChild(btn);
     });
@@ -541,20 +553,27 @@
     }
 
     const totalPrice = drinkName ? basePrice + selectedTopping.price : 0;
-    return { person, drinkName, totalPrice };
+    return { person, drinkName, basePrice, totalPrice };
   }
 
   function updateSummary() {
-    const { person, drinkName, totalPrice } = getCurrentSelection();
+    const { person, drinkName, basePrice, totalPrice } = getCurrentSelection();
     const preview = document.getElementById("selectionPreview");
     if (!person && !drinkName) {
       preview.innerHTML = "請先點選 <b>來者何人？</b> 與 <b>飲料品項</b>。";
       return;
     }
+    const toppingText = selectedTopping.price > 0
+      ? `${selectedTopping.name} (+$${selectedTopping.price})`
+      : selectedTopping.name;
+    const priceDetail = drinkName && selectedTopping.price > 0
+      ? `（飲料 $${basePrice} ＋ 加料 $${selectedTopping.price}）`
+      : "";
+
     preview.innerHTML = `
       👤 訂購人：<b>${person || "（尚未填寫）"}</b><br>
-      🥤 飲品：<b>${drinkName || "（尚未選擇）"}</b>（${selectedSugar} / ${selectedIce} / ${selectedTopping.name}）<br>
-      💰 應付金額：<b style="color:#dc2626; font-size:1.2rem;">$${totalPrice}</b>
+      🥤 飲品：<b>${drinkName || "（尚未選擇）"}</b>（${selectedSugar} / ${selectedIce} / ${toppingText}）<br>
+      💰 應付金額：<b style="color:#dc2626; font-size:1.2rem;">$${totalPrice}</b> ${priceDetail}
     `;
   }
 
