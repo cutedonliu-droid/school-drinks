@@ -156,6 +156,45 @@
       border-left: 4px solid var(--primary);
     }
 
+    .qty-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      background: #fffbeb;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #fde68a;
+    }
+    .qty-label {
+      font-weight: bold;
+      color: var(--primary-dark);
+      font-size: 1rem;
+      margin-right: auto;
+    }
+    .qty-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 2px solid var(--primary);
+      background: white;
+      color: var(--primary-dark);
+      font-size: 1.3rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qty-btn:active { background: var(--primary-light); }
+    .qty-num {
+      min-width: 48px;
+      text-align: center;
+      font-size: 1.25rem;
+      font-weight: bold;
+      color: var(--text);
+    }
+
     .input-box {
       width: 100%;
       padding: 12px;
@@ -316,7 +355,13 @@
     </div>
 
     <div class="section-card">
-      <div class="step-title"><span class="step-num">4</span> 加料與備註（選填）</div>
+      <div class="step-title"><span class="step-num">4</span> 杯數、加料與備註（選填）</div>
+      <div class="qty-row">
+        <span class="qty-label">🥤 訂購杯數（同規格）</span>
+        <button type="button" class="qty-btn" onclick="changeQuantity(-1)">－</button>
+        <span class="qty-num" id="quantityDisplay">1 杯</span>
+        <button type="button" class="qty-btn" onclick="changeQuantity(1)">＋</button>
+      </div>
       <div class="btn-grid" id="toppingGrid"></div>
       <input type="text" id="noteInput" class="input-box" placeholder="其他備註（例如：去冰不要碎冰、熱飲+5...）" />
     </div>
@@ -381,11 +426,18 @@
   let selectedSugar = "微糖";
   let selectedIce = "微冰";
   let selectedTopping = toppingOptions[0];
+  let selectedQuantity = 1;
 
   window.onload = () => {
     renderStaticOptions();
     fetchData();
   };
+
+  function changeQuantity(delta) {
+    selectedQuantity = Math.min(20, Math.max(1, selectedQuantity + delta));
+    document.getElementById("quantityDisplay").textContent = `${selectedQuantity} 杯`;
+    updateSummary();
+  }
 
   function applyToppingsFromBackend(rawToppings) {
     if (Array.isArray(rawToppings) && rawToppings.length > 0) {
@@ -569,12 +621,13 @@
     }
 
     const toppingPrice = selectedTopping ? selectedTopping.price : 0;
-    const totalPrice = drinkName ? basePrice + toppingPrice : 0;
-    return { person, drinkName, basePrice, toppingPrice, totalPrice };
+    const unitPrice = drinkName ? basePrice + toppingPrice : 0;
+    const totalPrice = unitPrice * selectedQuantity;
+    return { person, drinkName, basePrice, toppingPrice, unitPrice, quantity: selectedQuantity, totalPrice };
   }
 
   function updateSummary() {
-    const { person, drinkName, basePrice, toppingPrice, totalPrice } = getCurrentSelection();
+    const { person, drinkName, basePrice, toppingPrice, unitPrice, quantity, totalPrice } = getCurrentSelection();
     const preview = document.getElementById("selectionPreview");
     if (!person && !drinkName) {
       preview.innerHTML = "請先點選 <b>來者何人？</b> 與 <b>飲料品項</b>。";
@@ -584,25 +637,25 @@
     const toppingText = toppingPrice > 0
       ? `${toppingName} (+$${toppingPrice})`
       : toppingName;
-    const priceDetail = drinkName && toppingPrice > 0
-      ? `（飲料 $${basePrice} ＋ 加料 $${toppingPrice}）`
-      : "";
+    const detailParts = [];
+    if (drinkName && toppingPrice > 0) detailParts.push(`單杯 $${basePrice} ＋ 加料 $${toppingPrice} = $${unitPrice}`);
+    if (drinkName && quantity > 1) detailParts.push(`$${unitPrice} × ${quantity} 杯`);
+    const priceDetail = detailParts.length > 0 ? `（${detailParts.join("；")}）` : "";
 
     preview.innerHTML = `
       👤 訂購人：<b>${person || "（尚未填寫）"}</b><br>
-      🥤 飲品：<b>${drinkName || "（尚未選擇）"}</b>（${selectedSugar} / ${selectedIce} / ${toppingText}）<br>
+      🥤 飲品：<b>${drinkName || "（尚未選擇）"}</b> × <b>${quantity} 杯</b>（${selectedSugar} / ${selectedIce} / ${toppingText}）<br>
       💰 應付金額：<b style="color:#dc2626; font-size:1.2rem;">$${totalPrice}</b> ${priceDetail}
     `;
   }
 
   async function submitOrder() {
-    const { person, drinkName, totalPrice } = getCurrentSelection();
+    const { person, drinkName, unitPrice, quantity, totalPrice } = getCurrentSelection();
     if (!person) { alert("請先選擇或輸入您的名字！"); return; }
     if (!drinkName) { alert("請先選擇或輸入飲料品項！"); return; }
 
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
-    btn.textContent = "⏳ 訂單傳送中...";
 
     const payload = {
       action: "add",
@@ -611,20 +664,27 @@
       sugar: selectedSugar,
       ice: selectedIce,
       topping: selectedTopping ? selectedTopping.name : "不加料",
-      price: totalPrice,
+      price: unitPrice,
       note: document.getElementById("noteInput").value.trim()
     };
 
     try {
-      await fetch(API_URL, {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      alert(`✅ 點餐成功！\n${person}：${drinkName}（$${totalPrice}）`);
+      for (let i = 0; i < quantity; i++) {
+        btn.textContent = quantity > 1
+          ? `⏳ 訂單傳送中（第 ${i + 1} / ${quantity} 杯）...`
+          : "⏳ 訂單傳送中...";
+        await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+      }
+      alert(`✅ 點餐成功！\n${person}：${drinkName} × ${quantity} 杯（共 $${totalPrice}）`);
       document.getElementById("noteInput").value = "";
       document.getElementById("tempPersonInput").value = "";
       selectedPerson = "";
       isTempPerson = false;
+      selectedQuantity = 1;
+      document.getElementById("quantityDisplay").textContent = "1 杯";
       renderStaff();
       await fetchData();
       switchTab("summary");
