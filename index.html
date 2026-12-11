@@ -366,31 +366,45 @@
 
   const SUGAR_OPTIONS = ["正常甜", "少糖", "半糖", "微糖", "一分糖", "無糖"];
   const ICE_OPTIONS = ["正常冰", "少冰", "微冰", "去冰", "完全去冰", "溫", "熱"];
-  const TOPPING_OPTIONS = [
+  const DEFAULT_TOPPINGS = [
     { name: "不加料", price: 0 },
     { name: "珍珠", price: 10 },
-    { name: "椰果", price: 10 },
-    { name: "珍珠+椰果", price: 10 },
-    { name: "杏仁凍", price: 15 },
-    { name: "金糖粿", price: 15 },
-    { name: "寒天", price: 15 },
-    { name: "蜜桃果粒", price: 15 },
-    { name: "朵朵奶蓋", price: 25 }
+    { name: "椰果", price: 10 }
   ];
 
-  let appData = { staff: [], menu: [], orders: [], today: "", shopName: "今日團購飲品" };
+  let toppingOptions = DEFAULT_TOPPINGS.slice();
+  let appData = { staff: [], menu: [], toppings: [], orders: [], today: "", shopName: "今日團購飲品" };
   let selectedPerson = "";
   let isTempPerson = false;
   let selectedDrink = null;
   let isCustomDrink = false;
   let selectedSugar = "微糖";
   let selectedIce = "微冰";
-  let selectedTopping = TOPPING_OPTIONS[0];
+  let selectedTopping = toppingOptions[0];
 
   window.onload = () => {
     renderStaticOptions();
     fetchData();
   };
+
+  function applyToppingsFromBackend(rawToppings) {
+    if (Array.isArray(rawToppings) && rawToppings.length > 0) {
+      const normalized = rawToppings
+        .map(t => ({
+          name: String((t && t.name) || "").trim(),
+          price: Number(String((t && t.price) || 0).replace(/[^\d.-]/g, "")) || 0
+        }))
+        .filter(t => t.name);
+
+      if (normalized.length > 0) {
+        toppingOptions = normalized;
+        selectedTopping = toppingOptions[0];
+        return;
+      }
+    }
+    toppingOptions = DEFAULT_TOPPINGS.slice();
+    selectedTopping = toppingOptions[0];
+  }
 
   async function fetchData() {
     try {
@@ -398,12 +412,14 @@
       const data = await res.json();
       if (data.status === "success") {
         appData = data;
+        applyToppingsFromBackend(data.toppings);
         const currentShop = data.shopName || "今日團購飲品";
         document.title = `${currentShop} - 團購飲料點餐系統`;
         document.getElementById("headerTitle").textContent = `🧋 ${currentShop} 點餐系統`;
         document.getElementById("todayBadge").textContent = `📅 日期：${data.today}`;
         renderStaff();
         renderMenu();
+        renderStaticOptions();
         renderSummaryViews();
         document.getElementById("loadingOrder").classList.add("hidden");
         document.getElementById("orderFormArea").classList.remove("hidden");
@@ -527,9 +543,9 @@
 
     const topGrid = document.getElementById("toppingGrid");
     topGrid.innerHTML = "";
-    TOPPING_OPTIONS.forEach(t => {
+    toppingOptions.forEach(t => {
       const btn = document.createElement("button");
-      btn.className = "choice-btn" + (selectedTopping.name === t.name ? " selected" : "");
+      btn.className = "choice-btn" + (selectedTopping && selectedTopping.name === t.name ? " selected" : "");
       const priceLabel = t.price > 0 ? `+$${t.price}` : "$0";
       btn.innerHTML = `${t.name}<span class="topping-price">${priceLabel}</span>`;
       btn.onclick = () => { selectedTopping = t; renderStaticOptions(); updateSummary(); };
@@ -552,22 +568,24 @@
       basePrice = selectedDrink.price;
     }
 
-    const totalPrice = drinkName ? basePrice + selectedTopping.price : 0;
-    return { person, drinkName, basePrice, totalPrice };
+    const toppingPrice = selectedTopping ? selectedTopping.price : 0;
+    const totalPrice = drinkName ? basePrice + toppingPrice : 0;
+    return { person, drinkName, basePrice, toppingPrice, totalPrice };
   }
 
   function updateSummary() {
-    const { person, drinkName, basePrice, totalPrice } = getCurrentSelection();
+    const { person, drinkName, basePrice, toppingPrice, totalPrice } = getCurrentSelection();
     const preview = document.getElementById("selectionPreview");
     if (!person && !drinkName) {
       preview.innerHTML = "請先點選 <b>來者何人？</b> 與 <b>飲料品項</b>。";
       return;
     }
-    const toppingText = selectedTopping.price > 0
-      ? `${selectedTopping.name} (+$${selectedTopping.price})`
-      : selectedTopping.name;
-    const priceDetail = drinkName && selectedTopping.price > 0
-      ? `（飲料 $${basePrice} ＋ 加料 $${selectedTopping.price}）`
+    const toppingName = selectedTopping ? selectedTopping.name : "不加料";
+    const toppingText = toppingPrice > 0
+      ? `${toppingName} (+$${toppingPrice})`
+      : toppingName;
+    const priceDetail = drinkName && toppingPrice > 0
+      ? `（飲料 $${basePrice} ＋ 加料 $${toppingPrice}）`
       : "";
 
     preview.innerHTML = `
@@ -592,7 +610,7 @@
       drink: drinkName,
       sugar: selectedSugar,
       ice: selectedIce,
-      topping: selectedTopping.name,
+      topping: selectedTopping ? selectedTopping.name : "不加料",
       price: totalPrice,
       note: document.getElementById("noteInput").value.trim()
     };
